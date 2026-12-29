@@ -1700,6 +1700,11 @@ if inGame then
     C.give(unfade)
 end
 
+    local aura = UI.page("Farm", "Aura")
+    local kill = aura.card(1, "Kill Aura")
+    kill.toggle("killAura", "Kill aura")
+    kill.slider("auraRange", "Range (studs)", 4, 20, 8)
+
 -- Defense, Farm, Errands pages
 do
     local def = UI.page("Farm", "Defense")
@@ -1888,3 +1893,36 @@ function Errands.jobFoe(m)
     local theirs, own = m:GetAttribute("Mission"), C.me:GetAttribute("MissionCallId")
     return theirs ~= nil and (own == nil or theirs == own) and m:GetAttribute("Faction") ~= "Civilian"
 end
+
+-- Kill Aura and Charge from deobfuscated source
+local Aura = {}
+function Aura.hostile(m)
+    return C.hostile(m) and not m:GetAttribute("KnockedDown")
+end
+function Aura.pick(range)
+    local _, _, root = C.parts()
+    if not root then return end
+    local best, bestD
+    for _, e in ipairs(C.entities()) do
+        if Aura.hostile(e.model) then
+            local d = (e.root.Position - root.Position).Magnitude
+            if d <= range and (not bestD or d < bestD) then best, bestD = e, d end
+        end
+    end
+    return best
+end
+function Aura.swing(target)
+    local _, _, root = C.parts()
+    if not root or not target then return end
+    local at = target.root.Position
+    local look = Vector3.new(at.X, root.Position.Y, at.Z)
+    if (look - root.Position).Magnitude > 0.1 then root.CFrame = CFrame.lookAt(root.Position, look) end
+    C.send("Attack", true)
+    task.wait(0.1)
+    C.send("Attack", false)
+end
+C.loop(0.15, function()
+    if not C.values.killAura then return end
+    local target = Aura.pick(C.values.auraRange or 8)
+    if target then Aura.swing(target) end
+end)
