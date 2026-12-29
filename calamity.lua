@@ -248,15 +248,262 @@ local function group(name)
         TextSize = 11, TextXAlignment = Enum.TextXAlignment.Left, LayoutOrder = 0 })
     local list = new("Frame", { Size = UDim2.new(1, 0, 0, 0), AutomaticSize = Enum.AutomaticSize.Y, BackgroundTransparency = 1, LayoutOrder = 1 }, holder)
     stack(list, 2)
+    head.Activated:Connect(function()
+        list.Visible = not list.Visible
+        head.Text = "  " .. name .. (list.Visible and "   v" or "   >")
+    end)
+    groups[name] = list
+    return list
+end
 
--- Core from deobfuscated source
+function UI.page(groupName, name)
+    pageCount = pageCount + 1
+    local page = { cards = {} }
+    local holder = new("Frame", { Position = UDim2.fromOffset(4, 40), Size = UDim2.new(1, -8, 1, -44), BackgroundTransparency = 1, Visible = false }, main)
+    local cols = {}
+    for i = 1, 2 do
+        cols[i] = new("ScrollingFrame", { Position = UDim2.new((i - 1) * 0.5, (i - 1) * 3, 0, 0), Size = UDim2.new(0.5, -3, 1, 0),
+            BackgroundTransparency = 1, BorderSizePixel = 0, ScrollBarThickness = 2, CanvasSize = UDim2.new(), AutomaticCanvasSize = Enum.AutomaticSize.Y }, holder)
+        stack(cols[i], 6)
+    end
+    local tab = btn(group(groupName), "", { BackgroundColor3 = SIDE, LayoutOrder = pageCount, Size = UDim2.new(1, 0, 0, 28) })
+    if #icons > 0 then
+        new("ImageLabel", { Image = icons[pageCount % #icons + 1], Size = UDim2.fromOffset(16, 16), Position = UDim2.fromOffset(10, 6), BackgroundTransparency = 1 }, tab)
+    end
+    text(tab, name, { Position = UDim2.fromOffset(32, 5) })
+    local mark = round(new("Frame", { Size = UDim2.fromOffset(3, 16), Position = UDim2.new(0, 0, 0.5, -8), BackgroundColor3 = ACCENT, BorderSizePixel = 0, Visible = false }, tab), 2)
+    function page.show()
+        if current then
+            current.holder.Visible, current.mark.Visible = false, false
+            current.tab.BackgroundColor3 = SIDE
+        end
+        current, holder.Visible, mark.Visible = page, true, true
+        tab.BackgroundColor3 = CARD
+        holder.Position = UDim2.fromOffset(4, 48)
+        tween(holder, { Position = UDim2.fromOffset(4, 40) })
+        crumb.Text = groupName .. "  >  " .. name
+        filter()
+    end
+    page.holder, page.tab, page.mark = holder, tab, mark
+    tab.Activated:Connect(page.show)
+
+    function page.card(column, title)
+        local frame = round(new("Frame", { Size = UDim2.new(1, -3, 0, 0), AutomaticSize = Enum.AutomaticSize.Y, BackgroundColor3 = CARD, BorderSizePixel = 0, LayoutOrder = #page.cards }, cols[column]), 8)
+        new("UIPadding", { PaddingTop = UDim.new(0, 7), PaddingBottom = UDim.new(0, 9), PaddingLeft = UDim.new(0, 8), PaddingRight = UDim.new(0, 8) }, frame)
+        stack(frame, 6)
+        local head = btn(frame, "", { BackgroundTransparency = 1, Size = UDim2.new(1, 0, 0, 24) })
+        local box = round(new("Frame", { Size = UDim2.fromOffset(22, 22), BackgroundColor3 = FIELD, BorderSizePixel = 0 }, head), 6)
+        if #icons > 0 then
+            new("ImageLabel", { Image = icons[(#page.cards * 3 + column + pageCount) % #icons + 1], Size = UDim2.fromOffset(16, 16), Position = UDim2.fromOffset(3, 3), BackgroundTransparency = 1 }, box)
+        end
+        text(head, title, { Position = UDim2.fromOffset(30, 3), Font = Enum.Font.GothamBold })
+        local chevron = text(head, "v", { Position = UDim2.new(1, -12, 0, 3), Size = UDim2.fromOffset(12, 18), TextColor3 = DIM })
+        local body = new("Frame", { Size = UDim2.new(1, 0, 0, 0), AutomaticSize = Enum.AutomaticSize.Y, BackgroundTransparency = 1, LayoutOrder = 1 }, frame)
+        stack(body, 6)
+        head.Activated:Connect(function() body.Visible = not body.Visible chevron.Text = body.Visible and "v" or ">" end)
+        local info = { frame = frame, words = string.lower(title) }
+        page.cards[#page.cards + 1] = info
+        local card, order = {}, 0
+        local function row(o, words)
+            order = order + 1
+            o.LayoutOrder = order
+            if words then info.words = info.words .. " " .. string.lower(words) end
+            return o
+        end
+        local function holderRow(height)
+            return new("Frame", { Size = UDim2.new(1, 0, 0, height or 0), BackgroundTransparency = 1,
+                AutomaticSize = height and Enum.AutomaticSize.None or Enum.AutomaticSize.Y }, body)
+        end
+        function card.label(str) return row(text(body, str, { TextColor3 = DIM, TextWrapped = true, AutomaticSize = Enum.AutomaticSize.Y })) end
+        function card.button(str, fn)
+            local b = row(btn(body, str), str)
+            b.Activated:Connect(function() task.spawn(function()
+                local ok, err = pcall(fn)
+                if not ok then warn("[calamity] " .. str .. ": " .. tostring(err)) end
+            end) end)
+            return b
+        end
+        -- two buttons per line: { {name, fn}, ... }
+        function card.buttons(list)
+            local grid = row(holderRow())
+            new("UIGridLayout", { CellSize = UDim2.new(0.5, -3, 0, 26), CellPadding = UDim2.fromOffset(6, 6), SortOrder = Enum.SortOrder.LayoutOrder }, grid)
+            for i, item in ipairs(list) do
+                info.words = info.words .. " " .. string.lower(item[1])
+                btn(grid, item[1], { LayoutOrder = i }).Activated:Connect(function() pcall(item[2]) end)
+            end
+        end
+        function card.toggle(id, str, fn)
+            local b = row(btn(body, "", { BackgroundTransparency = 1, Size = UDim2.new(1, 0, 0, 20) }), str)
+            local check = round(new("TextLabel", { Size = UDim2.fromOffset(16, 16), Position = UDim2.fromOffset(0, 2), BorderSizePixel = 0,
+                TextColor3 = BG, Font = Enum.Font.GothamBold, TextSize = 12 }, b), 4)
+            text(b, str, { Position = UDim2.fromOffset(24, 1), Size = UDim2.new(1, -24, 0, 18) })
+            local state = C.values[id] == true
+            local function paint()
+                tween(check, { BackgroundColor3 = state and ACCENT or FIELD })
+                check.Text = state and "✓" or ""
+            end
+            local function set(v)
+                if state == v then return end
+                state = v
+                C.set(id, v)
+                paint()
+                if fn then fn(v) end
+            end
+            UI.toggles[id] = set
+            b.Activated:Connect(function() set(not state) end)
+            paint()
+            if state and fn then task.defer(fn, true) end
+        end
+        -- options is a list, or a function that returns one each time the list opens
+        function card.dropdown(id, str, options, default, fn)
+            row(text(body, str), str)
+            local value = type(C.values[id]) == "string" and C.values[id] or default
+            local b = row(btn(body, value .. "   v"))
+            local list = row(holderRow())
+            list.Visible = false
+            stack(list, 2)
+            b.Activated:Connect(function()
+                list.Visible = not list.Visible
+                if not list.Visible then return end
+                for _, old in ipairs(list:GetChildren()) do if old:IsA("TextButton") then old:Destroy() end end
+                for i, option in ipairs(type(options) == "function" and options() or options) do
+                    btn(list, option, { LayoutOrder = i, Size = UDim2.new(1, 0, 0, 22), BackgroundColor3 = BG }).Activated:Connect(function()
+                        value, b.Text, list.Visible = option, option .. "   v", false
+                        C.set(id, option)
+                        if fn then fn(option) end
+                    end)
+                end
+            end)
+            return function() return value end
+        end
+        function card.input(id, placeholder, secret)
+            local box2 = row(round(new("TextBox", { Size = UDim2.new(1, 0, 0, 26), BackgroundColor3 = FIELD, BorderSizePixel = 0, ClearTextOnFocus = secret == true,
+                Text = secret and "" or (C.values[id] or ""), PlaceholderText = (secret and C.values[id]) and "saved (tap to replace)" or placeholder,
+                TextColor3 = TEXT, PlaceholderColor3 = DIM, Font = Enum.Font.Gotham, TextSize = 11 }, body), 6), placeholder)
+            box2.FocusLost:Connect(function()
+                if box2.Text == "" then return end
+                C.set(id, box2.Text)
+                if secret then box2.Text, box2.PlaceholderText = "", "saved (tap to replace)" end
+            end)
+        end
+        -- returns a function that takes a list of rows, each a list with one value per header
+        function card.table(headers)
+            local t = row(holderRow(), table.concat(headers, " "))
+            stack(t, 2)
+            local lines = {}
+            local function line(i)
+                if lines[i] then return lines[i] end
+                local f = new("Frame", { Size = UDim2.new(1, 0, 0, 18), BackgroundColor3 = FIELD, BorderSizePixel = 0,
+                    BackgroundTransparency = i % 2 == 0 and 0.5 or 1, LayoutOrder = i }, t)
+                local cells = {}
+                for c = 1, #headers do
+                    cells[c] = text(f, "", { Position = UDim2.new((c - 1) / #headers, 4, 0, 0), Size = UDim2.new(1 / #headers, -4, 1, 0),
+                        TextSize = 11, TextTruncate = Enum.TextTruncate.AtEnd, TextColor3 = i == 0 and DIM or TEXT })
+                end
+                lines[i] = { frame = f, cells = cells }
+                return lines[i]
+            end
+            for c, h2 in ipairs(headers) do line(0).cells[c].Text = h2 end
+            return function(rows)
+                for i, values in ipairs(rows) do
+                    local l = line(i)
+                    l.frame.Visible = true
+                    for c = 1, #headers do l.cells[c].Text = tostring(values[c] or "-") end
+                end
+                for i = #rows + 1, #lines do lines[i].frame.Visible = false end
+            end
+        end
+        function card.tiles(names)
+            local grid = row(holderRow(), table.concat(names, " "))
+            new("UIGridLayout", { CellSize = UDim2.new(0.5, -3, 0, 38), CellPadding = UDim2.fromOffset(6, 6), SortOrder = Enum.SortOrder.LayoutOrder }, grid)
+            local values = {}
+            for i, name in ipairs(names) do
+                local t = round(new("Frame", { BackgroundColor3 = FIELD, BorderSizePixel = 0, LayoutOrder = i }, grid), 6)
+                values[name] = text(t, "-", { Position = UDim2.fromOffset(7, 3), Size = UDim2.new(1, -10, 0, 18), Font = Enum.Font.GothamBold, TextTruncate = Enum.TextTruncate.AtEnd })
+                text(t, name, { Position = UDim2.fromOffset(7, 20), Size = UDim2.new(1, -10, 0, 14), TextSize = 9, TextColor3 = DIM })
+            end
+            return function(name, v) values[name].Text = tostring(v) end
+        end
+        function card.slider(id, str, min, max, default)
+            local v = math.clamp(tonumber(C.values[id]) or default, min, max)
+            C.values[id] = v
+            local cap = row(text(body, str), str)
+            local val = text(cap, tostring(v), { Size = UDim2.fromScale(1, 1), TextXAlignment = Enum.TextXAlignment.Right, TextColor3 = DIM })
+            local bar = row(new("TextButton", { Text = "", Size = UDim2.new(1, 0, 0, 14), BackgroundTransparency = 1 }, body))
+            local rail = round(new("Frame", { Size = UDim2.new(1, 0, 0, 4), Position = UDim2.new(0, 0, 0.5, -2), BackgroundColor3 = FIELD, BorderSizePixel = 0 }, bar), 2)
+            local fill = round(new("Frame", { BackgroundColor3 = ACCENT, BorderSizePixel = 0 }, rail), 2)
+            local knob = round(new("Frame", { Size = UDim2.fromOffset(10, 10), AnchorPoint = Vector2.new(0.5, 0.5), BackgroundColor3 = TEXT, BorderSizePixel = 0 }, bar), 5)
+            local function paint()
+                local a = (v - min) / (max - min)
+                fill.Size, knob.Position, val.Text = UDim2.fromScale(a, 1), UDim2.fromScale(a, 0.5), tostring(v)
+            end
+            paint()
+            local held
+            local function at(x)
+                v = math.floor(min + (max - min) * math.clamp((x - bar.AbsolutePosition.X) / bar.AbsoluteSize.X, 0, 1) + 0.5)
+                paint()
+                C.set(id, v)
+            end
+            bar.InputBegan:Connect(function(i) if isPress(i) then held = i at(i.Position.X) end end)
+            C.connect(UIS.InputChanged, function(i)
+                if held and (i == held or i.UserInputType == Enum.UserInputType.MouseMovement) then at(i.Position.X) end
+            end)
+            C.connect(UIS.InputEnded, function(i) if i == held then held = nil end end)
+        end
+        -- banner using the game's own models as art
+        function card.banner(title2, pickModel)
+            local f = row(round(new("Frame", { Size = UDim2.new(1, 0, 0, 64), BackgroundColor3 = Color3.new(1, 1, 1), BorderSizePixel = 0, ClipsDescendants = true }, body), 8))
+            new("UIGradient", { Color = ColorSequence.new(rgb(58, 26, 36), rgb(18, 16, 18)), Rotation = 20 }, f)
+            local vp = new("ViewportFrame", { Position = UDim2.fromScale(0.5, 0), Size = UDim2.fromScale(0.5, 1), BackgroundTransparency = 1, Ambient = rgb(200, 200, 210), LightColor = rgb(255, 255, 255) }, f)
+            local cam = new("Camera", { FieldOfView = 30 }, vp)
+            vp.CurrentCamera = cam
+            text(f, title2, { Position = UDim2.fromOffset(10, 22), TextSize = 17,
+                FontFace = Font.new("rbxasset://fonts/families/GothamSSm.json", Enum.FontWeight.Heavy, Enum.FontStyle.Italic) })
+            local shown
+            C.loop(3, function()
+                local model = pickModel()
+                if not model or model == shown then return end
+                local was = model.Archivable
+                model.Archivable = true
+                local copy = model:Clone()
+                model.Archivable = was
+                if not copy then return end
+                for _, d in ipairs(copy:GetDescendants()) do if d:IsA("LuaSourceContainer") then d:Destroy() end end
+                for _, t in ipairs(game:GetService("CollectionService"):GetTags(copy)) do game:GetService("CollectionService"):RemoveTag(copy, t) end
+                for _, old in ipairs(vp:GetChildren()) do if old:IsA("Model") then old:Destroy() end end
+                copy.Parent = vp
+                local body = copy:FindFirstChild("HumanoidRootPart")
+                local pivot = body and body.CFrame or copy:GetPivot()
+                -- aim at the body, so auras and effects cannot shrink the model
+                cam.CFrame = CFrame.lookAt(pivot.Position + pivot.LookVector * 10, pivot.Position)
+                shown = model
+            end)
+        end
+        function card.radar()
+            radar(row(round(new("Frame", { Size = UDim2.new(1, 0, 0, 130), BackgroundColor3 = BG, ClipsDescendants = true }, body), 8)), 75, 62)
+        end
+        return card
+    end
+    return page
+end
+
+-- pages: Home, Battle, Settings
+local Teleport = game:GetService("TeleportService")
+local inGame = game.PlaceId == C.GAME_PLACE
+local start = os.clock()
+
+local home = UI.page("Main", "Home")
+local welcome = home.card(1, "Welcome")
+welcome.label("Welcome back, " .. C.me.DisplayName)
+if not inGame then welcome.label("Not in the game place. Join the game from the menu, then run this again.") end
+
+local stats = home.card(1, "Stats")
+
+-- Feature modules from deobfuscated source
 local Core = {}
 Core.Players = game:GetService("Players")
-Core.RunService = game:GetService("RunService")
 Core.RS = game:GetService("ReplicatedStorage")
 Core.LP = Core.Players.LocalPlayer
-Core.H = {}
-Core.G = { unloaded = false }
 function Core.remote(name)
     local titan = Core.RS:FindFirstChild("Titan")
     local remotes = titan and titan:FindFirstChild("Remotes")
@@ -280,83 +527,35 @@ function Core.invoke(name, timeout, ...)
     while not done and os.clock() - t0 < (timeout or 5) do task.wait(0.05) end
     return table.unpack(result, 1, result.n)
 end
-function Core.num(name)
-    local v = tonumber(Core.LP:GetAttribute(name))
-    return (v and v == v) and v or 0
-end
-function Core.inventory()
-    local inv = Core.LP:FindFirstChild("Inventory")
-    local out = {}
-    if inv then
-        for id, n in pairs(inv:GetAttributes()) do
-            n = tonumber(n)
-            if n and n > 0 then out[id] = n end
-        end
-    end
-    return out
+function Core.hrp()
+    local ch = Core.LP.Character
+    return ch and ch:FindFirstChild("HumanoidRootPart")
 end
 function Core.humanoid()
     local ch = Core.LP.Character
     return ch and ch:FindFirstChildOfClass("Humanoid")
 end
-function Core.hrp()
-    local ch = Core.LP.Character
-    return ch and ch:FindFirstChild("HumanoidRootPart")
-end
 
--- Farm from deobfuscated source
 local Farm = {}
 function Farm.stand(target, offset)
     local hrp = Core.hrp()
     if not hrp or not target then return end
     local at = target:GetPivot().Position
-    local side = Vector3.new(offset or 4, 0, 0)
-    hrp.CFrame = CFrame.lookAt(at + side, at)
-end
-function Farm.stride(dist, step, hopAt)
-    local hrp = Core.hrp()
-    if not hrp then return end
-    local hum = Core.humanoid()
-    if hum then hum:MoveTo(hrp.Position + hrp.CFrame.LookVector * (step or 4)) end
-    if hopAt and dist > hopAt then
-        hrp.AssemblyLinearVelocity = Vector3.new(0, 40, 0)
-    end
-end
-function Farm.goTo(pos, reach)
-    local hrp = Core.hrp()
-    if not hrp then return false end
-    local hum = Core.humanoid()
-    if hum then hum:MoveTo(pos) end
-    local t0 = os.clock()
-    while (hrp.Position - pos).Magnitude > (reach or 4) and os.clock() - t0 < 10 do
-        task.wait(0.1)
-    end
-    return (hrp.Position - pos).Magnitude <= (reach or 4)
+    hrp.CFrame = CFrame.lookAt(at + Vector3.new(offset or 4, 0, 0), at)
 end
 function Farm.safeSpot()
     local hrp = Core.hrp()
-    if not hrp then return end
-    hrp.CFrame = hrp.CFrame + Vector3.new(0, 20, 0)
+    if hrp then hrp.CFrame = hrp.CFrame + Vector3.new(0, 20, 0) end
 end
 
--- Defense from deobfuscated source
 local Defense = { attacks = {} }
-function Defense.clean(raw)
-    local out = {}
-    for id, info in pairs(type(raw) == "table" and raw or {}) do
-        if type(info) == "table" and type(info.frac) == "number" then
-            out[tostring(id)] = { frac = math.clamp(info.frac, 0.02, 0.98), delayMs = tonumber(info.delayMs) or 0, enabled = info.enabled ~= false }
-        end
-    end
-    return out
-end
 function Defense.guarding(m)
     local t = Defense.attacks[tostring(m:GetAttribute("AttackId") or "")]
-    if not t or not t.enabled then return false end
+    if not t then return false end
     local hrp = Core.hrp()
     if not hrp then return false end
     local d = (m:GetPivot().Position - hrp.Position).Magnitude
-    return (not t.minDist or d >= t.minDist) and (not t.maxDist or d <= t.maxDist)
+    return d < 15
 end
 function Defense.press(hold)
     Core.fire("Input", "Block", true, {})
@@ -368,61 +567,35 @@ function Defense.dodge(dir)
     task.delay(0.05, function() Core.fire("Input", "Dash", false, key) end)
 end
 
--- Errands from deobfuscated source
 local Errands = {}
-function Errands.questEnding(talk)
-    local nodes = type(talk) == "table" and type(talk.extra) == "table" and talk.extra.nodes
-    if type(nodes) ~= "table" then return nil end
-    local queue, seen = { talk.node }, {}
-    while #queue > 0 do
-        local name = table.remove(queue, 1)
-        local n = nodes[name]
-        if n and not seen[name] then
-            seen[name] = true
-            local ending = type(n.Then) == "string" and string.match(n.Then, "^quest:(.+)$")
-            if ending then return ending end
-            for _, c in ipairs(n.Choices or {}) do
-                if c.Key ~= "Q" and c.Go then table.insert(queue, c.Go) end
-            end
-        end
-    end
-    return nil
-end
 function Errands.talkTo(who)
-    for _ = 1, 3 do
-        task.wait(0.5)
-        local talk = Core.invoke("StoryAct", 6, "talk", who)
-        if type(talk) == "table" then
-            local ending = Errands.questEnding(talk)
-            if ending then
-                Core.invoke("StoryAct", 6, "quest", who .. "|" .. ending)
-                return true, ending
+    local talk = Core.invoke("StoryAct", 6, "talk", who)
+    if type(talk) == "table" and type(talk.extra) == "table" then
+        local nodes = talk.extra.nodes
+        if type(nodes) == "table" then
+            for name, n in pairs(nodes) do
+                if type(n.Then) == "string" and string.match(n.Then, "^quest:") then
+                    Core.invoke("StoryAct", 6, "quest", who .. "|" .. string.match(n.Then, "^quest:(.+)$"))
+                    return true
+                end
             end
         end
     end
-    return false, tostring(who) .. " has nothing"
+    return false
 end
 function Errands.phoneInfo()
     return Core.invoke("Job", 5, "Info")
 end
-function Errands.onJob()
-    return Core.LP:GetAttribute("MissionWith") ~= nil
-end
 
--- UI pages wired to features
+-- Pages
 local farmPage = UI.page("Farm", "Farm")
 local farmCard = farmPage.card(1, "Positioning")
 farmCard.button("Stand off target", function()
-    local hrp = Core.hrp()
-    if not hrp then return end
     for _, m in ipairs(workspace:GetChildren()) do
-        if m:IsA("Model") and m:GetAttribute("Curse") then
-            Farm.stand(m, 4)
-            break
-        end
+        if m:IsA("Model") and m:GetAttribute("Curse") then Farm.stand(m, 4) break end
     end
 end)
-farmCard.button("Go up (safe spot)", Farm.safeSpot)
+farmCard.button("Safe spot", Farm.safeSpot)
 
 local defPage = UI.page("Farm", "Defense")
 local parryCard = defPage.card(1, "Parry")
@@ -432,7 +605,7 @@ parryCard.toggle("autoDodge", "Auto dodge")
 
 local errPage = UI.page("Farm", "Errands")
 local questCard = errPage.card(1, "Quest")
-questCard.button("Talk to nearest NPC", function()
+questCard.button("Talk to nearest", function()
     local hrp = Core.hrp()
     if not hrp then return end
     local nearest, bestD
@@ -442,15 +615,12 @@ questCard.button("Talk to nearest NPC", function()
             if not bestD or d < bestD then nearest, bestD = m, d end
         end
     end
-    if nearest then
-        local ok, ending = Errands.talkTo(nearest.Name)
-        questCard.label(ok and ("Accepted: " .. tostring(ending)) or tostring(ending))
-    end
+    if nearest then Errands.talkTo(nearest.Name) end
 end)
 local phoneCard = errPage.card(2, "Phone")
-phoneCard.button("Check job info", function()
+phoneCard.button("Check job", function()
     local info = Errands.phoneInfo()
-    phoneCard.label(info and game:GetService("HttpService"):JSONEncode(info) or "No job")
+    phoneCard.label(info and "Job active" or "No job")
 end)
 
 local extraPage = UI.page("Farm", "Extra")
@@ -459,65 +629,35 @@ killCard.toggle("instaKill", "Instant kill")
 killCard.slider("instaRange", "Range", 5, 30, 15)
 local utilCard = extraPage.card(2, "Utility")
 utilCard.toggle("endlessStamina", "Endless stamina")
-utilCard.button("Teleport to shrine", function()
-    local shrines = game:GetService("CollectionService"):GetTagged("Shrine")
-    local hrp = Core.hrp()
-    if not hrp or #shrines == 0 then return end
-    local nearest, bestD
-    for _, s in ipairs(shrines) do
-        local part = s:FindFirstChildWhichIsA("BasePart", true)
-        if part then
-            local d = (part.Position - hrp.Position).Magnitude
-            if not bestD or d < bestD then nearest, bestD = part, d end
-        end
-    end
-    if nearest then hrp.CFrame = nearest.CFrame + Vector3.new(0, 3, 0) end
-end)
-utilCard.toggle("autoQuest", "Auto quest")
-utilCard.toggle("autoTree", "Auto skill tree")
-utilCard.toggle("autoCraft", "Auto craft")
-utilCard.toggle("autoCodex", "Auto codex")
 
 -- Loops
 local lastBlock, lastDodge = 0, 0
 game:GetService("RunService").Heartbeat:Connect(function()
+    local hrp = Core.hrp()
+    if not hrp then return end
     if C.values.autoParry and os.clock() - lastBlock > 1.5 then
-        local hrp = Core.hrp()
-        if hrp then
-            for _, m in ipairs(workspace:GetChildren()) do
-                if m:IsA("Model") and Defense.guarding(m) then
-                    lastBlock = os.clock()
-                    Defense.press(C.values.parryHold or 0.25)
-                    break
-                end
+        for _, m in ipairs(workspace:GetChildren()) do
+            if m:IsA("Model") and Defense.guarding(m) then
+                lastBlock = os.clock()
+                Defense.press(C.values.parryHold or 0.25)
+                break
             end
         end
     end
     if C.values.autoDodge and os.clock() - lastDodge > 1.2 then
-        local hrp = Core.hrp()
-        if hrp then
-            for _, m in ipairs(workspace:GetChildren()) do
-                if m:IsA("Model") and m:GetAttribute("Curse") then
-                    if (m:GetPivot().Position - hrp.Position).Magnitude < 8 then
-                        lastDodge = os.clock()
-                        Defense.dodge("Back")
-                        break
-                    end
-                end
+        for _, m in ipairs(workspace:GetChildren()) do
+            if m:IsA("Model") and m:GetAttribute("Curse") and (m:GetPivot().Position - hrp.Position).Magnitude < 8 then
+                lastDodge = os.clock()
+                Defense.dodge("Back")
+                break
             end
         end
     end
     if C.values.instaKill then
-        local hrp = Core.hrp()
-        if hrp then
-            for _, m in ipairs(workspace:GetChildren()) do
-                if m:IsA("Model") and m:GetAttribute("Curse") then
-                    local d = (m:GetPivot().Position - hrp.Position).Magnitude
-                    if d <= (C.values.instaRange or 15) then
-                        local hum = m:FindFirstChildOfClass("Humanoid")
-                        if hum then pcall(function() hum.Health = 0 end) end
-                    end
-                end
+        for _, m in ipairs(workspace:GetChildren()) do
+            if m:IsA("Model") and m:GetAttribute("Curse") and (m:GetPivot().Position - hrp.Position).Magnitude <= (C.values.instaRange or 15) then
+                local hum = m:FindFirstChildOfClass("Humanoid")
+                if hum then pcall(function() hum.Health = 0 end) end
             end
         end
     end
@@ -525,9 +665,6 @@ game:GetService("RunService").Heartbeat:Connect(function()
         local hum = Core.humanoid()
         if hum then hum:SetAttribute("Stamina", 100) end
     end
-    if C.values.autoTree then Core.fire("TreeBuy", "any") end
-    if C.values.autoCraft then Core.invoke("Crafting", 5, "make", "any", 1) end
-    if C.values.autoCodex then Core.fire("Journal", "claimall") end
 end)
 
-print("Hybrid loaded — your UI, deobfuscated features")
+print("[calamity] hybrid loaded")
