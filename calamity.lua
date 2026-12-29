@@ -1,3 +1,5 @@
+-- wrapped for error capture
+local ok, err = pcall(function()
 -- core: lifecycle, config, packets, entities
 local env = (type(getgenv) == "function") and getgenv() or _G
 if env.TitanHub and type(env.TitanHub.unload) == "function" then env.TitanHub.unload() end
@@ -668,3 +670,5 @@ game:GetService("RunService").Heartbeat:Connect(function()
 end)
 
 print("[calamity] hybrid loaded")
+end)
+if not ok then warn("[calamity] " .. tostring(err)) end
