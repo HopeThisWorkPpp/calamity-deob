@@ -1703,6 +1703,10 @@ if inGame then
         if not v then unfade() return end
         local map = workspace:FindFirstChild("Map")
         for _, p in ipairs(map and map:GetDescendants() or {}) do
+    parry.toggle("autoParry", "Auto parry")
+    parry.slider("parryHold", "Parry hold (s)", 0.1, 0.5, 0.25)
+    parry.toggle("autoDodge", "Auto dodge")
+
             if p:IsA("BasePart") and p.Transparency < 0.5 then
                 faded[p] = true
                 p.LocalTransparencyModifier = 0.7
@@ -1944,4 +1948,46 @@ C.loop(0.15, function()
     if not C.values.killAura then return end
     local target = Aura.pick(C.values.auraRange or 8)
     if target then Aura.swing(target) end
+end)
+
+-- Auto parry and dodge from deobfuscated source
+local Parry = { lastBlock = 0, lastDodge = 0 }
+local DIRECTION = { Back = "S", Left = "A", Right = "D", Forward = "W" }
+function Parry.press(hold)
+    C.send("Block", true, {})
+    task.delay(hold or 0.25, function() C.send("Block", false, {}) end)
+end
+function Parry.dodge(dir)
+    local key = DIRECTION[dir] or "S"
+    C.send("Dash", true, key)
+    task.delay(0.05, function() C.send("Dash", false, key) end)
+end
+C.loop(0.1, function()
+    if not C.values.autoParry then return end
+    local _, _, root = C.parts()
+    if not root then return end
+    for _, e in ipairs(C.entities()) do
+        if C.hostile(e.model) and Defense.guarding(e.model) then
+            if os.clock() - Parry.lastBlock > 1.5 then
+                Parry.lastBlock = os.clock()
+                Parry.press(C.values.parryHold or 0.25)
+            end
+            break
+        end
+    end
+end)
+C.loop(0.1, function()
+    if not C.values.autoDodge then return end
+    local _, _, root = C.parts()
+    if not root then return end
+    for _, e in ipairs(C.entities()) do
+        if C.hostile(e.model) then
+            local d = (e.root.Position - root.Position).Magnitude
+            if d < 8 and os.clock() - Parry.lastDodge > 1.2 then
+                Parry.lastDodge = os.clock()
+                Parry.dodge("Back")
+                break
+            end
+        end
+    end
 end)
