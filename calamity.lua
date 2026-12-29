@@ -1744,3 +1744,56 @@ function Farm.safeSpot()
     end
     return best
 end
+
+-- Defense: parry timing from deobfuscated source
+local Defense = { attacks = {}, blacklist = {}, whitelist = {} }
+local DB_FILE = "calamity_parry.json"
+local FIELDS = { frac = "number", delayMs = "number", name = "string", enabled = "boolean", minDist = "number", maxDist = "number", samples = "number" }
+function Defense.clean(raw)
+    local out = {}
+    for id, info in pairs(type(raw) == "table" and raw or {}) do
+        if type(info) == "table" and type(info.frac) == "number" then
+            out[tostring(id)] = { frac = math.clamp(info.frac, 0.02, 0.98), delayMs = tonumber(info.delayMs) or 0, name = tostring(info.name or id), enabled = info.enabled ~= false }
+        end
+    end
+    return out
+end
+function Defense.save()
+    pcall(function()
+        if type(writefile) == "function" then writefile(DB_FILE, Http:JSONEncode({ v = 2, attacks = Defense.attacks })) end
+    end)
+end
+pcall(function()
+    if type(isfile) == "function" and isfile(DB_FILE) then
+        local ok, data = pcall(Http.JSONDecode, Http, readfile(DB_FILE))
+        if ok and type(data) == "table" then Defense.attacks = Defense.clean(data.attacks) end
+    end
+end)
+function Defense.export()
+    local ok = pcall(function() setclipboard(Http:JSONEncode({ v = 2, attacks = Defense.attacks })) end)
+    return ok
+end
+function Defense.import(text)
+    local ok, data = pcall(Http.JSONDecode, Http, tostring(text))
+    if ok and type(data) == "table" and type(data.attacks) == "table" then
+        Defense.attacks = Defense.clean(data.attacks)
+        Defense.save()
+        return true
+    end
+end
+local STRONG = { Hit = true, Hit1 = true, HitFrame = true, FinalHit = true, DelayedHit = true, AttackFrame = true }
+function Defense.hitsFrom(marks)
+    local out = {}
+    for _, m in ipairs(marks) do if STRONG[m[2]] then out[#out + 1] = m[1] end end
+    table.sort(out)
+    return out
+end
+function Defense.isTimed(id) return Defense.attacks[tostring(id)] ~= nil end
+function Defense.guarding(m)
+    local t = Defense.attacks[tostring(m:GetAttribute("AttackId") or "")]
+    if not t or not t.enabled then return false end
+    local _, _, root = C.parts()
+    if not root then return false end
+    local d = (m:GetPivot().Position - root.Position).Magnitude
+    return (not t.minDist or d >= t.minDist) and (not t.maxDist or d <= t.maxDist)
+end
