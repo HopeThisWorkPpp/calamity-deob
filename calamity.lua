@@ -1700,6 +1700,42 @@ if inGame then
     C.give(unfade)
 end
 
+-- Defense, Farm, Errands pages
+do
+    local def = UI.page("Farm", "Defense")
+    local parry = def.card(1, "Parry")
+    parry.toggle("parryOn", "Auto parry timed attacks")
+    parry.button("Export timings", function() Defense.export() end)
+    parry.button("Import timings", function() Defense.import(game:GetService("GuiService"):GetClipboard() or "") end)
+    local status = parry.label("No timings loaded")
+    C.loop(2, function()
+        local n = 0 for _ in pairs(Defense.attacks) do n = n + 1 end
+        status.Text = n > 0 and (n .. " attack timings loaded") or "No timings loaded"
+    end)
+
+    local err = UI.page("Farm", "Errands")
+    local quest = err.card(1, "Quest")
+    quest.button("Talk to nearest NPC", function()
+        local nearest, bestD
+        for _, e in ipairs(C.entities()) do
+            if not e.player then
+                local d = (e.root.Position - (C.parts() and select(3, C.parts()).Position or Vector3.zero)).Magnitude
+                if not bestD or d < bestD then nearest, bestD = e.model, d end
+            end
+        end
+        if nearest then
+            local ok, ending = Errands.talkTo(nearest.Name)
+            quest.label(ok and ("Accepted: " .. tostring(ending)) or tostring(ending))
+        end
+    end)
+    local phone = err.card(2, "Phone")
+    phone.button("Check job info", function()
+        local info = Errands.phoneInfo()
+        phone.label(info and Http:JSONEncode(info) or "No job info")
+    end)
+    phone.label(Errands.onJob() and "On a job" or "Not on a job")
+end
+
 -- settings page, loaded last
 do
 local settings = UI.page("System", "Settings")
