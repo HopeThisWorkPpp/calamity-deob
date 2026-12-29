@@ -1703,6 +1703,10 @@ if inGame then
     local extra = UI.page("Farm", "Extra")
     local util = extra.card(1, "Utility")
     util.toggle("endlessStamina", "Endless stamina")
+    local kill = extra.card(1, "Kill")
+    kill.toggle("instaKill", "Instant kill")
+    kill.slider("instaRange", "Range (studs)", 5, 30, 15)
+
     local prog = extra.card(2, "Progression")
     prog.toggle("autoTree", "Auto skill tree")
     prog.toggle("autoCraft", "Auto craft")
@@ -2066,3 +2070,24 @@ end
 C.loop(10, Prog.treeBuy)
 C.loop(15, Prog.craft)
 C.loop(60, Prog.codex)
+
+-- Instant kill
+local Kill = {}
+function Kill.insta(m)
+    local hum = m:FindFirstChildOfClass("Humanoid")
+    if hum and hum.Health > 0 then
+        pcall(function() hum.Health = 0 end)
+        pcall(function() hum:TakeDamage(hum.MaxHealth) end)
+    end
+end
+C.loop(0.1, function()
+    if not C.values.instaKill then return end
+    local _, _, root = C.parts()
+    if not root then return end
+    for _, e in ipairs(C.entities()) do
+        if C.hostile(e.model) then
+            local d = (e.root.Position - root.Position).Magnitude
+            if d <= (C.values.instaRange or 15) then Kill.insta(e.model) end
+        end
+    end
+end)
