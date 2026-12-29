@@ -1797,3 +1797,58 @@ function Defense.guarding(m)
     local d = (m:GetPivot().Position - root.Position).Magnitude
     return (not t.minDist or d >= t.minDist) and (not t.maxDist or d <= t.maxDist)
 end
+
+-- Errands: quest and phone from deobfuscated source
+local Errands = {}
+local job = {}
+function Errands.questEnding(talk)
+    local nodes = type(talk) == "table" and type(talk.extra) == "table" and talk.extra.nodes
+    if type(nodes) ~= "table" then return nil end
+    local queue, seen = { talk.node }, {}
+    while #queue > 0 do
+        local name = table.remove(queue, 1)
+        local n = nodes[name]
+        if n and not seen[name] then
+            seen[name] = true
+            local ending = type(n.Then) == "string" and string.match(n.Then, "^quest:(.+)$")
+            if ending then return ending end
+            for _, c in ipairs(n.Choices or {}) do
+                if c.Key ~= "Q" and c.Go then table.insert(queue, c.Go) end
+            end
+        end
+    end
+    return nil
+end
+function Errands.talkTo(who)
+    local Remotes = game:GetService("ReplicatedStorage"):FindFirstChild("Titan")
+    Remotes = Remotes and Remotes:FindFirstChild("Remotes")
+    local story = Remotes and Remotes:FindFirstChild("StoryAct")
+    if not story then return nil, "no StoryAct remote" end
+    for _ = 1, 3 do
+        task.wait(0.5)
+        local ok, talk = pcall(story.InvokeServer, story, "talk", who)
+        if ok and type(talk) == "table" then
+            local ending = Errands.questEnding(talk)
+            if ending then
+                local ok2 = pcall(story.InvokeServer, story, "quest", who .. "|" .. ending)
+                return ok2, ending
+            end
+        end
+    end
+    return nil, tostring(who) .. " has nothing"
+end
+function Errands.phoneInfo()
+    local Remotes = game:GetService("ReplicatedStorage"):FindFirstChild("Titan")
+    Remotes = Remotes and Remotes:FindFirstChild("Remotes")
+    local jobRemote = Remotes and Remotes:FindFirstChild("Job")
+    if not jobRemote then return nil end
+    local ok, info = pcall(jobRemote.InvokeServer, jobRemote, "Info")
+    return ok and info or nil
+end
+function Errands.onJob()
+    return C.me:GetAttribute("MissionWith") ~= nil
+end
+function Errands.jobFoe(m)
+    local theirs, own = m:GetAttribute("Mission"), C.me:GetAttribute("MissionCallId")
+    return theirs ~= nil and (own == nil or theirs == own) and m:GetAttribute("Faction") ~= "Civilian"
+end
