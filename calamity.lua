@@ -1,7 +1,7 @@
 -- core: lifecycle, config, packets, entities
 local env = (type(getgenv) == "function") and getgenv() or _G
-if env.TitanHub then env.TitanHub.unload() end
-if env.Calamity then env.Calamity.unload() end
+if env.TitanHub and type(env.TitanHub.unload) == "function" then env.TitanHub.unload() end
+if env.Calamity and type(env.Calamity.unload) == "function" then env.Calamity.unload() end
 
 local C = { running = true, cleanup = {}, values = {} }
 local function svc(n) return game:GetService(n) end
