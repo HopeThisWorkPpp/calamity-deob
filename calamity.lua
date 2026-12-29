@@ -1703,6 +1703,11 @@ if inGame then
     local extra = UI.page("Farm", "Extra")
     local util = extra.card(1, "Utility")
     util.toggle("endlessStamina", "Endless stamina")
+    local prog = extra.card(2, "Progression")
+    prog.toggle("autoTree", "Auto skill tree")
+    prog.toggle("autoCraft", "Auto craft")
+    prog.toggle("autoCodex", "Auto codex claim")
+
     util.button("Teleport to nearest shrine", Extra.shrineTp)
     util.toggle("autoQuest", "Auto quest")
 
@@ -2031,3 +2036,33 @@ function Extra.questAuto()
     end
 end
 C.loop(5, Extra.questAuto)
+
+-- Tree, Craft, Codex from deobfuscated source
+local Prog = {}
+function Prog.treeBuy()
+    if not C.values.autoTree then return end
+    local Remotes = game:GetService("ReplicatedStorage"):FindFirstChild("Titan")
+    Remotes = Remotes and Remotes:FindFirstChild("Remotes")
+    local tree = Remotes and Remotes:FindFirstChild("TreeBuy")
+    if not tree then return end
+    pcall(tree.InvokeServer, tree, "any")
+end
+function Prog.craft()
+    if not C.values.autoCraft then return end
+    local Remotes = game:GetService("ReplicatedStorage"):FindFirstChild("Titan")
+    Remotes = Remotes and Remotes:FindFirstChild("Remotes")
+    local craft = Remotes and Remotes:FindFirstChild("Crafting")
+    if not craft then return end
+    pcall(craft.InvokeServer, craft, "make", "any", 1)
+end
+function Prog.codex()
+    if not C.values.autoCodex then return end
+    local Remotes = game:GetService("ReplicatedStorage"):FindFirstChild("Titan")
+    Remotes = Remotes and Remotes:FindFirstChild("Remotes")
+    local journal = Remotes and Remotes:FindFirstChild("Journal")
+    if not journal then return end
+    pcall(journal.FireServer, journal, "claimall")
+end
+C.loop(10, Prog.treeBuy)
+C.loop(15, Prog.craft)
+C.loop(60, Prog.codex)
