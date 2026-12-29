@@ -1065,6 +1065,11 @@ if inGame then
         { id = "esp_curse", name = "Curses", color = rgb(190, 100, 255) },
         { id = "esp_loot", name = "Loot bags", color = rgb(255, 215, 70), tags = { "LootBag" } },
         { id = "esp_object", name = "Cursed objects and orbs", color = rgb(80, 240, 210), tags = { "CursedObject", "CursedOrb" } },
+        { id = "esp_npc", name = "Sorcerer NPCs", color = rgb(150, 220, 160) },
+        { id = "esp_shrine", name = "Shrines", color = rgb(255, 220, 120), tags = { "Shrine" } },
+        { id = "esp_quest", name = "Quest people", color = rgb(255, 245, 150) },
+        { id = "esp_gather", name = "Gather spots", color = rgb(140, 230, 90), tags = { "Gather" } },
+
         { id = "esp_health", name = "Health packs", color = rgb(90, 230, 110), tags = { "HealthPack" } },
     }
 
@@ -1127,6 +1132,20 @@ if inGame then
                     add(m, KINDS[index], tostring(title) .. health(m))
                 end
             end
+        if C.values.esp_npc then
+            for _, m in ipairs(workspace:GetChildren()) do
+                if m:IsA("Model") and m:GetAttribute("KaisenName") and not m:GetAttribute("CurseUserGrade") then
+                    add(m, KINDS[8], m:GetAttribute("KaisenName"))
+                end
+            end
+        end
+        if C.values.esp_quest then
+            local story = workspace:FindFirstChild("StoryPeople")
+            if story then
+                for _, m in ipairs(story:GetChildren()) do add(m, KINDS[10], m.Name) end
+            end
+        end
+
         end
         for _, kind in ipairs(KINDS) do
             if kind.tags and C.values[kind.id] then
