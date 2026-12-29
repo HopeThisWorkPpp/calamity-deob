@@ -1700,6 +1700,12 @@ if inGame then
         table.clear(faded)
     end
     watch.toggle("xray", "X-ray the map", function(v)
+    local extra = UI.page("Farm", "Extra")
+    local util = extra.card(1, "Utility")
+    util.toggle("endlessStamina", "Endless stamina")
+    util.button("Teleport to nearest shrine", Extra.shrineTp)
+    util.toggle("autoQuest", "Auto quest")
+
         if not v then unfade() return end
         local map = workspace:FindFirstChild("Map")
         for _, p in ipairs(map and map:GetDescendants() or {}) do
@@ -1991,3 +1997,37 @@ C.loop(0.1, function()
         end
     end
 end)
+
+-- Additional features from deobfuscated source
+local Extra = {}
+function Extra.stamina()
+    if not C.values.endlessStamina then return end
+    local hum = C.parts()
+    if hum then hum:SetAttribute("Stamina", 100) end
+end
+C.loop(0.5, Extra.stamina)
+function Extra.shrineTp()
+    local shrines = Tags:GetTagged("Shrine")
+    if #shrines == 0 then return end
+    local _, _, root = C.parts()
+    if not root then return end
+    local nearest, bestD
+    for _, s in ipairs(shrines) do
+        local part = s:FindFirstChildWhichIsA("BasePart", true)
+        if part then
+            local d = (part.Position - root.Position).Magnitude
+            if not bestD or d < bestD then nearest, bestD = part, d end
+        end
+    end
+    if nearest then root.CFrame = nearest.CFrame + Vector3.new(0, 3, 0) end
+end
+function Extra.questAuto()
+    if not C.values.autoQuest then return end
+    local story = workspace:FindFirstChild("StoryPeople")
+    if not story then return end
+    for _, m in ipairs(story:GetChildren()) do
+        local ok, ending = Errands.talkTo(m.Name)
+        if ok then break end
+    end
+end
+C.loop(5, Extra.questAuto)
